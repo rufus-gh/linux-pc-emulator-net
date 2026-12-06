@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-step start for Scratch 486 with internet on turbowarp.org (macOS and Linux).
+# One-step start for the Linux PC emulator (Scratch 486) with internet on turbowarp.org (macOS and Linux).
 #   1. builds the network helper (asks before installing libslirp if it's missing)
 #   2. downloads the project file from this repo's latest release (once)
 #   3. starts the bridge
@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/bridge"
 
-REPO="rufus-gh/scratch486"
+REPO="rufus-gh/linux-pc-emulator-net"
 FILE="scratch486_debian_v2_login.sb3"
 PORT="${PORT:-9082}"
 SB3="${SB3:-$FILE}"

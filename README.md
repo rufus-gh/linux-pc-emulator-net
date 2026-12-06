@@ -1,4 +1,4 @@
-# Scratch 486: Debian Linux in Scratch, online
+# Linux PC Emulator with Network: Debian on a 486, built in Scratch
 
 A 486 PC emulator built in Scratch, running Debian 7 "wheezy" (Linux 3.2, 486 kernel). The PC has an emulated
 NE2000 network card. Its Ethernet frames travel through two cloud variables, `☁ net_tx` and `☁ net_rx`, to a small
@@ -23,8 +23,8 @@ This guide sets it up on **turbowarp.org**, the regular TurboWarp website. You d
 ## Quick start: one command
 
 ```bash
-git clone https://github.com/rufus-gh/scratch486.git
-cd scratch486
+git clone https://github.com/rufus-gh/linux-pc-emulator-net.git
+cd linux-pc-emulator-net
 ./run.sh
 ```
 
@@ -56,8 +56,8 @@ see the repo. Otherwise, put the `.sb3` in the `bridge` folder yourself.
 ### 1. Get the code and build the network helper
 
 ```bash
-git clone https://github.com/rufus-gh/scratch486.git
-cd scratch486/bridge
+git clone https://github.com/rufus-gh/linux-pc-emulator-net.git
+cd linux-pc-emulator-net/bridge
 ```
 
 On macOS (with [Homebrew](https://brew.sh/)):
