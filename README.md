@@ -20,7 +20,38 @@ This guide sets it up on **turbowarp.org**, the regular TurboWarp website. You d
   - That version starts at the login prompt.
   - `scratch486_debian_v2.sb3` boots from power-on instead. That takes about 10 minutes.
 
-## Setup
+## Quick start: one command
+
+```bash
+git clone https://github.com/rufus-gh/scratch486.git
+cd scratch486
+./run.sh
+```
+
+`run.sh` does steps 1 to 3 below for you, then opens step 4's link in Chrome:
+
+- It builds the network helper. If libslirp is missing, it asks before installing it with Homebrew or apt.
+- It downloads the project file from the latest release. This happens only the first time, about 115 MB.
+- It starts the bridge.
+
+In the browser:
+
+1. Click **Allow** if Chrome asks about local network access.
+2. Wait for the project to load, then click the green flag.
+3. Log in as `root`.
+
+Press Ctrl+C in the terminal to stop.
+
+Options:
+
+- `PORT=9083 ./run.sh`: use another port.
+- `NO_OPEN=1 ./run.sh`: don't open the browser.
+- `SB3=my.sb3 ./run.sh`: use your own project file.
+
+While this repo is private, the download only works if the GitHub CLI (`gh`) is signed in to an account that can
+see the repo. Otherwise, put the `.sb3` in the `bridge` folder yourself.
+
+## Setup, step by step
 
 ### 1. Get the code and build the network helper
 
