@@ -4,7 +4,7 @@
 #   2. downloads the project file from this repo's latest release (once)
 #   3. starts the bridge
 #   4. opens the project on turbowarp.org in your browser
-# usage: ./run.sh            (PORT=9083 ./run.sh to use another port, NO_OPEN=1 to skip opening the browser,
+# usage: ./run.sh            (tries port 9082, then the next free one; PORT=9100 ./run.sh to start elsewhere, NO_OPEN=1 to skip opening the browser,
 #                             SB3=path/to/file.sb3 to use your own project file)
 set -euo pipefail
 cd "$(dirname "$0")/bridge"
@@ -52,9 +52,14 @@ if [[ ! -f "$SB3" ]]; then
 fi
 
 # --- 3 and 4. bridge + browser ---
-if (echo > "/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then
-  die "Port $PORT is already in use (maybe a bridge is already running). Stop it, or run: PORT=9083 ./run.sh"
-fi
+# if the port is taken (something answers on it), try the next one, up to 100 ports on
+FIRST_PORT="$PORT"
+while (echo > "/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; do
+  PORT=$((PORT + 1))
+  (( PORT < FIRST_PORT + 100 )) || die "Ports $FIRST_PORT to $((PORT - 1)) are all in use. Try: PORT=20000 ./run.sh"
+done
+if (( PORT == FIRST_PORT + 1 )); then say "Port $FIRST_PORT is in use, so using port $PORT"
+elif (( PORT > FIRST_PORT )); then say "Ports $FIRST_PORT to $((PORT - 1)) are in use, so using port $PORT"; fi
 URL="https://turbowarp.org/1?project_url=http://localhost:$PORT/project.sb3&cloud_host=ws://localhost:$PORT"
 
 open_browser() {

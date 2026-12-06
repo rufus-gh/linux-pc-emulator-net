@@ -44,7 +44,9 @@ Press Ctrl+C in the terminal to stop.
 
 Options:
 
-- `PORT=9083 ./run.sh`: use another port.
+- If port 9082 is taken, for example by a bridge that's already running, it uses the next free port and prints the
+  link for that port.
+- `PORT=9100 ./run.sh`: start looking from another port.
 - `NO_OPEN=1 ./run.sh`: don't open the browser.
 - `SB3=my.sb3 ./run.sh`: use your own project file.
 
