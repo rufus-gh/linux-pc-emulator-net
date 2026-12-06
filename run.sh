@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-step start for the Linux PC emulator (Scratch 486) with internet on turbowarp.org (macOS and Linux).
-#   1. builds the network helper (asks before installing libslirp if it's missing)
+#   1. builds the libslirp network helper (asks before installing libslirp; without it, uses the Node.js network)
 #   2. downloads the project file from this repo's latest release (once)
 #   3. starts the bridge
 #   4. opens the project on turbowarp.org in your browser
@@ -21,22 +21,24 @@ ask() { local a; read -r -p "$1 [y/N] " a; [[ "$a" =~ ^[Yy] ]]; }
 # --- Node.js ---
 command -v node >/dev/null || die "Node.js is needed: install it from https://nodejs.org/ and run this again."
 
-# --- 1. network helper ---
-if [[ ! -x slirp_helper || slirp_helper.c -nt slirp_helper ]]; then
+# --- 1. network helper (libslirp); without it the bridge uses its built-in Node.js network ---
+build_slirp() {
   if ! pkg-config --exists slirp 2>/dev/null; then
-    if [[ "$(uname)" == Darwin ]]; then
-      command -v brew >/dev/null || die "libslirp is needed. Install Homebrew (https://brew.sh/), then run this again."
-      ask "libslirp and pkg-config are needed. Install them with Homebrew now?" || die "Install them with: brew install libslirp pkg-config"
-      brew install libslirp pkg-config
+    if [[ "$(uname)" == Darwin ]] && command -v brew >/dev/null; then
+      ask "Build the libslirp network helper? This installs libslirp and pkg-config with Homebrew. (No: use the built-in Node.js network)" || return 1
+      brew install libslirp pkg-config || return 1
     elif command -v apt-get >/dev/null; then
-      ask "libslirp-dev, pkg-config and a C compiler are needed. Install them with apt (uses sudo)?" || die "Install them with: sudo apt install build-essential pkg-config libslirp-dev"
-      sudo apt-get install -y build-essential pkg-config libslirp-dev
+      ask "Build the libslirp network helper? This installs libslirp-dev, pkg-config and a C compiler with apt (uses sudo). (No: use the built-in Node.js network)" || return 1
+      sudo apt-get install -y build-essential pkg-config libslirp-dev || return 1
     else
-      die "Install libslirp (development files), pkg-config and a C compiler with your package manager, then run this again."
+      return 1
     fi
   fi
   say "Building the network helper"
   cc -O2 -o slirp_helper slirp_helper.c $(pkg-config --cflags --libs slirp)
+}
+if [[ "${NET:-}" != node && ( ! -x slirp_helper || slirp_helper.c -nt slirp_helper ) ]]; then
+  build_slirp || { rm -f slirp_helper; say "Using the built-in Node.js network (netstack.mjs)"; }
 fi
 
 # --- 2. project file ---

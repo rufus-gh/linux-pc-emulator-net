@@ -5,22 +5,42 @@ NE2000 network card. Its Ethernet frames travel through two cloud variables, `�
 bridge on your own computer, which connects them to the internet. Nothing goes through Scratch's servers.
 
 ```
-Debian (NE2000 card) → Scratch cloud variables → bridge on your computer (localhost:9082) → libslirp → internet
+Debian (NE2000 card) → Scratch cloud variables → bridge on your computer (localhost:9082) → internet
 ```
 
 This guide sets it up on **turbowarp.org**, the regular TurboWarp website. You don't need a special HTML player.
 
 ## What you need
 
-- A computer running macOS or Linux. On Windows, use WSL (not tested yet).
-- [Node.js](https://nodejs.org/) 18 or newer.
-- libslirp, the user-mode network code QEMU uses, plus a C compiler.
+- A computer running Windows, macOS or Linux.
+- [Node.js](https://nodejs.org/) 18 or newer. On Windows, the quick start can install it for you.
+- On macOS and Linux, libslirp (the user-mode network code QEMU uses) and a C compiler are optional. Without them,
+  the bridge uses its built-in Node.js network.
 - Google Chrome or another Chromium browser. Firefox and Safari aren't tested yet.
 - The project file. Download `scratch486_debian_v2_login.sb3` from this repo's **Releases** page.
   - That version starts at the login prompt.
   - `scratch486_debian_v2.sb3` boots from power-on instead. That takes about 10 minutes.
 
-## Quick start: one command
+## Quick start on Windows (no WSL needed)
+
+1. On this repo's page, click **Code → Download ZIP**, then unzip it. If you have Git, you can clone it instead.
+2. Double-click **`run.cmd`** in the unzipped folder. If Windows SmartScreen warns about it, click
+   **More info → Run anyway**.
+3. The window does the rest:
+   - It offers to install Node.js with winget if it's missing.
+   - It downloads the project file the first time, about 115 MB.
+   - It starts the bridge on port 9082, or on the next free port if that one is taken.
+   - It opens the project on turbowarp.org in Chrome, or in Edge or your default browser if Chrome isn't installed.
+4. In the browser:
+   1. Click **Allow** if it asks about local network access.
+   2. Click the green flag.
+   3. Log in as `root`.
+
+Close the window to stop. Windows uses the bridge's built-in Node.js network (`bridge/netstack.mjs`), so nothing
+needs compiling. I haven't been able to try `run.cmd` on a real Windows PC yet. Its PowerShell script ran on macOS,
+and the Node.js network passed the tests below.
+
+## Quick start on macOS and Linux: one command
 
 ```bash
 git clone https://github.com/rufus-gh/linux-pc-emulator-net.git
@@ -30,7 +50,8 @@ cd linux-pc-emulator-net
 
 `run.sh` does steps 1 to 3 below for you, then opens step 4's link in Chrome:
 
-- It builds the network helper. If libslirp is missing, it asks before installing it with Homebrew or apt.
+- It builds the libslirp network helper. If libslirp is missing, it asks before installing it with Homebrew or apt.
+  If you say no, or it can't build, it uses the built-in Node.js network instead.
 - It downloads the project file from the latest release. This happens only the first time, about 115 MB.
 - It starts the bridge.
 
@@ -115,6 +136,34 @@ apt-get install -y --force-yes telnet
 
 `--force-yes` is needed because Debian 7's archive signing keys have expired.
 
+## The two network engines
+
+The bridge passes the PC's network traffic to one of two engines:
+
+- **`slirp_helper`** is built from `slirp_helper.c` with libslirp, the same network code QEMU uses. The bridge
+  uses it when it has been built (macOS and Linux).
+- **`netstack.mjs`** is plain Node.js, so it works anywhere Node does, including Windows. The bridge uses it when
+  `slirp_helper` isn't there. `NET=node` or `NET=slirp` picks one.
+
+`netstack.mjs` does the following:
+
+- **DNS:** answered with your computer's own name lookup.
+- **TCP:** each connection Linux makes becomes a normal connection from your computer.
+- **UDP:** relayed.
+- **ping:** your computer's own `ping` command runs once for each echo request, and Linux gets a reply only if that
+  ping got one. The times Linux shows include starting that command.
+
+Tested with `netstack.mjs`:
+
+- **Python version of the emulator:** `ping -c 3 example.com` got 3/3 replies. `wget` of a 191,130-byte file
+  completed. `curl -I https://archive.debian.org/` returned the headers. `lynx -dump http://example.com/` showed
+  the page.
+- **Scratch on turbowarp.org:** `ping -c 3 example.com` got 3/3 replies, and `lynx -dump http://example.com/` showed
+  the page.
+
+`curl https://example.com/` gave "Empty reply from server". That's probably the site refusing Debian 7's old TLS,
+because other https sites worked. It wasn't compared with libslirp.
+
 ## Why the link looks like that
 
 - **`project_url=`**: TurboWarp only connects cloud variables for a project opened by link. It doesn't connect
@@ -129,7 +178,7 @@ apt-get install -y --force-yes telnet
 
 | Where | Network |
 |---|---|
-| turbowarp.org, opened with the link above | ✅ tested: login, `ping example.com` 3/3 replies |
+| turbowarp.org, opened with the link above | ✅ tested on macOS: `ping` with libslirp, and `ping` and `lynx` with the Node.js network |
 | turbowarp.org, project loaded from a file | ❌ TurboWarp doesn't connect cloud variables for file loads |
 | TurboWarp Desktop app | ❌ its cloud variables only link the app's own windows, with no setting for a server |
 | scratch.mit.edu | ❌ Scratch's cloud server only takes numbers up to 256 digits, a few updates a second, from Scratchers, and the project is far too big to upload |
@@ -169,4 +218,6 @@ For comparison, 56k dial-up tops out near 7 KB/s. Your results will depend on yo
 
 - `bridge/cloud_bridge.mjs`: the cloud-variable server. It's plain Node.js with no npm packages.
 - `bridge/slirp_helper.c`: joins Ethernet frames to the internet through libslirp.
+- `bridge/netstack.mjs`: the same job in plain Node.js (used on Windows, or when `slirp_helper` isn't built).
+- `run.sh`: one-step start for macOS and Linux. `run.cmd` and `run.ps1` do the same on Windows.
 - `THIRD_PARTY.md`: what's inside the `.sb3` and where its sources are.

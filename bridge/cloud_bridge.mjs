@@ -4,7 +4,7 @@
 // Encoding (the project's net_sync procedure): every byte is 3 decimal digits.
 //   ☁ net_tx = "1" + 6-digit ack (last net_rx batch Scratch took) + "1" + 6-digit message number + bytes
 //   ☁ net_rx = "1" + 6-digit batch number + bytes      (the next batch goes only after this one is acknowledged)
-// Bytes are frames, each as a 2-byte length + the frame, the same format slirp_helper uses on stdin/stdout.
+// Bytes are frames, each as a 2-byte length + the frame, the same format slirp_helper and netstack.mjs use on stdin/stdout.
 // Only connections from this computer are accepted, and the guest can't reach this computer's own services.
 // It can also serve a project file, so turbowarp.org can open it by link (TurboWarp only connects cloud variables
 // for projects opened that way, not for ones loaded from a file):
@@ -27,8 +27,15 @@ const originOK = (o) => o === undefined || ORIGINS.includes(o);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MAX_BATCH = 24000;          // bytes per net_rx batch (72,000 digits)
 
-const helper = spawn(path.join(HERE, 'slirp_helper'), [], { stdio: ['pipe', 'pipe', 'inherit'] });
-helper.on('exit', (c) => { console.log('slirp_helper exited', c); process.exit(1); });
+// The network: slirp_helper (libslirp) if it has been built, else netstack.mjs (plain Node.js, works on Windows too).
+// NET=node or NET=slirp picks one.
+const SLIRP = path.join(HERE, 'slirp_helper');
+const useSlirp = process.env.NET === 'slirp' || (process.env.NET !== 'node' && fs.existsSync(SLIRP));
+const helper = useSlirp
+  ? spawn(SLIRP, [], { stdio: ['pipe', 'pipe', 'inherit'] })
+  : spawn(process.execPath, [path.join(HERE, 'netstack.mjs')], { stdio: ['pipe', 'pipe', 'inherit'] });
+helper.on('error', (e) => { console.log('could not start the network helper:', e.message); process.exit(1); });
+helper.on('exit', (c) => { console.log('network helper exited', c); process.exit(1); });
 let fromNet = Buffer.alloc(0);     // whole frames waiting to go to Scratch
 let partial = Buffer.alloc(0);
 helper.stdout.on('data', (d) => {

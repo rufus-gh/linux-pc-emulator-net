@@ -23,7 +23,7 @@ in Debian's archive:
 
 `scratchfetch` and `scratch-clock` on the disk were written for this project.
 
-## Used by the bridge
+## Used by the bridge (optional on macOS and Linux)
 
 - **libslirp** (BSD-style licence): https://gitlab.freedesktop.org/slirp/libslirp. It isn't included here: you
   install it with your package manager and link it when you build `slirp_helper`.
