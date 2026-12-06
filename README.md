@@ -50,8 +50,7 @@ Options:
 - `NO_OPEN=1 ./run.sh`: don't open the browser.
 - `SB3=my.sb3 ./run.sh`: use your own project file.
 
-While this repo is private, the download only works if the GitHub CLI (`gh`) is signed in to an account that can
-see the repo. Otherwise, put the `.sb3` in the `bridge` folder yourself.
+If the download fails, get the `.sb3` from the Releases page and put it in the `bridge` folder.
 
 ## Setup, step by step
 
