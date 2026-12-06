@@ -1,0 +1,140 @@
+# Scratch 486: Debian Linux in Scratch, online
+
+A 486 PC emulator built in Scratch, running Debian 7 "wheezy" (Linux 3.2, 486 kernel). The PC has an emulated
+NE2000 network card. Its Ethernet frames travel through two cloud variables, `☁ net_tx` and `☁ net_rx`, to a small
+bridge on your own computer, which connects them to the internet. Nothing goes through Scratch's servers.
+
+```
+Debian (NE2000 card) → Scratch cloud variables → bridge on your computer (localhost:9082) → libslirp → internet
+```
+
+This guide sets it up on **turbowarp.org**, the regular TurboWarp website. You don't need a special HTML player.
+
+## What you need
+
+- A computer running macOS or Linux. On Windows, use WSL (not tested yet).
+- [Node.js](https://nodejs.org/) 18 or newer.
+- libslirp, the user-mode network code QEMU uses, plus a C compiler.
+- Google Chrome or another Chromium browser. Firefox and Safari aren't tested yet.
+- The project file. Download `scratch486_debian_v2_login.sb3` from this repo's **Releases** page.
+  - That version starts at the login prompt.
+  - `scratch486_debian_v2.sb3` boots from power-on instead. That takes about 10 minutes.
+
+## Setup
+
+### 1. Get the code and build the network helper
+
+```bash
+git clone https://github.com/rufus-gh/scratch486.git
+cd scratch486/bridge
+```
+
+On macOS (with [Homebrew](https://brew.sh/)):
+
+```bash
+brew install libslirp pkg-config
+cc -O2 -o slirp_helper slirp_helper.c $(pkg-config --cflags --libs slirp)
+```
+
+On Debian or Ubuntu:
+
+```bash
+sudo apt install build-essential pkg-config libslirp-dev
+cc -O2 -o slirp_helper slirp_helper.c $(pkg-config --cflags --libs slirp)
+```
+
+### 2. Start the bridge
+
+Put the downloaded `.sb3` in the `bridge` folder, then run:
+
+```bash
+node cloud_bridge.mjs 9082 scratch486_debian_v2_login.sb3
+```
+
+Leave it running. It prints the link to open:
+
+```
+Scratch 486 network bridge on ws://localhost:9082 (only this computer can connect)
+Open: https://turbowarp.org/1?project_url=http://localhost:9082/project.sb3&cloud_host=ws://localhost:9082
+slirp helper ready (guest 10.0.2.15, gateway 10.0.2.2, DNS 10.0.2.3)
+```
+
+### 3. Open the project on turbowarp.org
+
+1. Open this link in Chrome:
+
+   **https://turbowarp.org/1?project_url=http://localhost:9082/project.sb3&cloud_host=ws://localhost:9082**
+
+2. If Chrome asks whether turbowarp.org may access apps and services on your device, or your local network,
+   click **Allow**. That permission lets the page reach the bridge on `localhost`.
+3. Wait for the project to load. It's about 115 MB, served from your own computer.
+4. Click the green flag. Below the stage, TurboWarp should say
+   "Using a custom cloud variable server: ws://localhost:9082". The bridge's terminal should say `Scratch connected`.
+5. Click the stage, type `root` and press Enter. There's no password.
+
+Then try:
+
+```bash
+ping -c 3 example.com
+lynx http://example.com/
+wget -O /dev/null http://archive.debian.org/debian/dists/wheezy/Release
+apt-get install -y --force-yes telnet
+```
+
+`--force-yes` is needed because Debian 7's archive signing keys have expired.
+
+## Why the link looks like that
+
+- **`project_url=`**: TurboWarp only connects cloud variables for a project opened by link. It doesn't connect
+  for a project loaded with *File → Load from your computer*. So the bridge also serves the `.sb3`, at
+  `http://localhost:9082/project.sb3`.
+- **`/1`**: TurboWarp also only connects for a project that has a project number. The `1` gives it one. The project
+  still comes from `project_url`, and the box under the stage just shows `scratch.mit.edu/projects/1`.
+- **`cloud_host=`**: this points TurboWarp's cloud variables at your bridge instead of TurboWarp's own server.
+  TurboWarp's server wouldn't work here anyway, because the network data is far bigger than it's meant for.
+
+## What works where
+
+| Where | Network |
+|---|---|
+| turbowarp.org, opened with the link above | ✅ tested: login, `ping example.com` 3/3 replies |
+| turbowarp.org, project loaded from a file | ❌ TurboWarp doesn't connect cloud variables for file loads |
+| TurboWarp Desktop app | ❌ its cloud variables only link the app's own windows, with no setting for a server |
+| scratch.mit.edu | ❌ Scratch's cloud server only takes numbers up to 256 digits, a few updates a second, from Scratchers, and the project is far too big to upload |
+
+Without the bridge the project still runs. It just has no network.
+
+## Safety
+
+- The bridge listens only on `127.0.0.1`, so other computers can't use it.
+- It only accepts web pages from `https://turbowarp.org` and local files. Other websites you visit can't connect
+  to it or download from it. To allow another origin, set `ORIGINS`, for example
+  `ORIGINS=https://turbowarp.org,https://example.org node cloud_bridge.mjs …`.
+- Linux in Scratch can reach the internet and your local network the way any program on your computer can.
+  It can't reach your computer's own `localhost` services.
+- The guest network is QEMU's usual one: guest `10.0.2.15`, gateway `10.0.2.2`, DNS `10.0.2.3`.
+
+## Speed
+
+Measured in headless Chrome on one Mac, with the packaged TurboWarp player:
+
+- `wget` of a 191,130-byte file, two runs: 28.3 KB/s and 185 KB/s, as Debian reported them.
+- `ping scratch.mit.edu`: 2/2 replies, 331 and 364 ms.
+
+For comparison, 56k dial-up tops out near 7 KB/s. Your results will depend on your computer.
+
+## Troubleshooting
+
+- **"Oops! Something went wrong. TypeError: Failed to fetch"**: the page couldn't download the project from the
+  bridge. Check that the bridge is running with the `.sb3` path, and that you allowed the local network permission.
+  You can manage that permission in Chrome's site settings for turbowarp.org.
+- **No "custom cloud variable server" line under the stage**: the link is missing `/1` or `cloud_host`.
+- **`ping: unknown host`**: the project isn't connected to the bridge. Check the bridge's terminal for
+  `Scratch connected` or `refused a connection from …`.
+- **Run the bridge with `TRACE=1`** to log each batch of network data.
+
+## Files
+
+- `bridge/cloud_bridge.mjs`: the cloud-variable server. It's plain Node.js with no npm packages.
+- `bridge/slirp_helper.c`: joins Ethernet frames to the internet through libslirp.
+- `THIRD_PARTY.md`: what's inside the `.sb3` and where its sources are.
